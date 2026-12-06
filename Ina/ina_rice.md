@@ -2,7 +2,7 @@
 
 [ina.sh](ina.sh) is the full configuration entry point. It applies by default. Use `--dry-run` explicitly to preview. The underlying [ina_rice.sh](ina_rice.sh) previews by default and accepts the same options. Run the examples from the repository root as your Cinnamon desktop user.
 
-The target is Linux Mint 22.3, Cinnamon 6.6.9, X11, with a systemd user session. Other desktop versions are refused for live application. See the [component guide](README.md) for dependencies, individual commands, image sources, and known limits. Full-run application and boot recovery remain [unverified]; static checks alone do not establish them.
+The target is Linux Mint 22.3, Cinnamon 6.6.9, X11, with a systemd user session. Other desktop versions are refused for live desktop application. See the [component guide](README.md) for dependencies, individual commands, image sources, and known limits.
 
 ## Get the Ina checkout
 
@@ -39,9 +39,13 @@ Repository identity and optional GitHub SSH setup are separate. Follow the [Git 
 
 ## Preview and apply
 
-For a first installation, obtain and approve a static desktop image independently, and save it to an existing local file before running the commands below. The repository supplies no desktop image, and the lock-image downloader does not choose or download one for you. It must be separate from all lock images. Replace `$HOME/Pictures/CHOSEN-INA-IMAGE.jpg` below with its actual absolute path.
+For a first installation, choose and approve a static desktop image and save it to an existing local file. Supply your own image, separate from all lock images. Replace `$HOME/Pictures/CHOSEN-INA-IMAGE.jpg` below with its absolute path.
 
-Also choose your actual VS Code settings file and an existing Firefox profile. Close Firefox before application. The package setup above does not install either application by default. If you want to omit one, replace its path option with `--skip-vscode` or `--skip-firefox` in both commands. The image and profile names below are placeholders; replace them before previewing:
+The full runner prepares eight lock images when it finds no configured playlist, even with live rotation off. Preview lists the downloads without contacting the hosts. A download failure during application can leave earlier desktop changes in place. ArtStation returned HTTP 403 during the November 22, 2026 check. See the [image manifest](dotfiles/image-sources.json) for the default sources.
+
+To use local files, put the independent `desktop_image` and three to eight approved local `lock_images` in a copy of the example configuration. Use absolute paths, remove unused lock-image entries, and add `--asset-config /absolute/path/assets.json` to both commands below. The full runner reuses that playlist as supplied. To keep existing lock images and fill the remaining slots from the default sources, use the separate preparation command in the component guide. See the [example configuration](dotfiles/assets.example.json) and [lock image preparation](README.md#lock-cycle-and-native-worker).
+
+Choose a VS Code settings path under your home directory. Apply creates the file if you explicitly select a path where it does not exist. Choose an existing Firefox profile under your home directory and close Firefox before preview and application. The default package setup excludes both applications. To omit either from the theme, replace its path option with `--skip-vscode` or `--skip-firefox` in both commands. Replace the example image and profile paths before running the preview.
 
 ```bash
 bash Ina/ina.sh --dry-run --approved \
@@ -50,16 +54,16 @@ bash Ina/ina.sh --dry-run --approved \
   --firefox-profile "$HOME/.mozilla/firefox/CHOSEN-PROFILE"
 ```
 
-Apply the same selection:
+Apply the same selection as your desktop user.
 
 ```bash
-sudo bash Ina/ina.sh --approved \
+bash Ina/ina.sh --approved \
   --desktop-image "$HOME/Pictures/CHOSEN-INA-IMAGE.jpg" \
   --vscode-settings "$HOME/.config/Code/User/settings.json" \
   --firefox-profile "$HOME/.mozilla/firefox/CHOSEN-PROFILE"
 ```
 
-You can also run `bash Ina/ina.sh` as your desktop user; sudo is needed only for optional boot activation. When invoked through sudo, the runner returns user configuration work to the invoking account and recovers a single Cinnamon session's connection where possible. If session detection fails or multiple sessions exist, preserve the intended session explicitly:
+The runner invokes sudo for optional boot activation. If you launch the runner through sudo, it returns user configuration work to your account and tries to recover the Cinnamon session environment. If session detection fails or finds multiple sessions, preserve the intended session explicitly.
 
 ```bash
 sudo --preserve-env=DISPLAY,XAUTHORITY,DBUS_SESSION_BUS_ADDRESS,XDG_RUNTIME_DIR,XDG_SESSION_TYPE,XDG_CURRENT_DESKTOP,XDG_CONFIG_HOME,XDG_DATA_HOME,XDG_STATE_HOME \
@@ -71,7 +75,7 @@ sudo --preserve-env=DISPLAY,XAUTHORITY,DBUS_SESSION_BUS_ADDRESS,XDG_RUNTIME_DIR,
 
 Run previews without sudo to inspect component plans. A preview invoked through sudo only prints the command to run as the desktop account. Relative input paths resolve from the `Ina` directory, so absolute paths make selections clearest.
 
-The runner previews all selected components before applying them. It includes icons, cursor, window controls, clock/calendar/system desklets, taskbar, Nemo, animations, static wallpaper, VS Code, Firefox, and lock-image preparation. GRUB is prepared when selected. A failure stops subsequent applications; completed components retain separate backups. No package installation or restart runs. Older installers, `cursor-toggle.sh`, and music widgets are excluded. Gaming mode runs only a command explicitly supplied after `--` and restores temporary settings on exit. Source: [runner](ina_rice.sh).
+The runner previews regular component plans before applying them. It includes icons, cursor, window controls, clock, calendar and system desklets, taskbar, Nemo, animations, static wallpaper, VS Code, Firefox, and lock-image preparation. It prepares GRUB when selected. When a run downloads the lock images and enables live rotation, the runner previews live setup after the regular components have applied. The runner stops on failure and keeps separate backups for completed components. It leaves the computer running. Package setup runs separately. The runner excludes older installers, `cursor-toggle.sh`, and music widgets. A game supplied after `--` runs last, after desktop and any boot changes. Use an explicit `--dry-run` to preview its settings. See the [runner](ina_rice.sh).
 
 ## Choices and approval
 
@@ -80,48 +84,50 @@ The runner previews all selected components before applying them. It includes ic
 - `--asset-config PATH` selects an existing image configuration. Otherwise, the runner looks for `$XDG_CONFIG_HOME/ina/assets.json` or `$XDG_DATA_HOME/ina/lockscreen/assets.json`, using the usual home-directory defaults. Multiple configurations require an explicit choice.
 - `--desktop-image PATH`, `--grub-image PATH`, `--vscode-settings PATH`, and `--firefox-profile PATH` override discovered choices. Missing or ambiguous initial path selections stop application before desktop writes. Later checks, including live-service validation, can fail after earlier components have applied.
 - Recorded backups and unambiguous Code settings or Firefox defaults can supply application selections. The runner creates no Firefox profile.
-- `--approved` authorizes the selected images and selected source downloads. The runner can reuse `approved: true` from the selected asset configuration only while its desktop and GRUB image choices match. New lock-image downloads and a default GRUB-source download still require explicit `--approved`.
-- `--enable-lock-rotation` enables the live service. Existing managed live rotation is retained on subsequent full runs. New activation is optional.
+- `--approved` authorizes the selected images and any source downloads required by the run.
+- The runner selects live rotation when you pass `--enable-lock-rotation`, when the asset configuration sets `force_lock_on_activation: true`, or when the lockscreen backup records an existing managed service. The worker can explicitly lock an active screensaver that it supervises.
 - `--install-grub` activates prepared GRUB files through sudo. `--adopt-existing-grub` explicitly allows adoption of a recognized existing Ina installation. `--grub-only --install-grub` limits the run to GRUB.
 
 The lower-level components still require command-line image approval. An asset configuration alone does not authorize their application. Image approval does not establish copyright or redistribution permission. Check [credits](credits.md) and [selected source records](dotfiles/image-sources.json) before downloading or reusing assets.
 
-After choices are recorded and unambiguous, the short commands are:
+Use these short commands after you have recorded unambiguous choices. Apply without `--approved` only when the selected asset configuration has `approved: true`, its desktop and GRUB choices match the run, and the runner can reuse local images. Pass `--approved` for unrecorded approval, changed image choices, lock-image downloads, or a default GRUB-source download.
 
 ```bash
 bash Ina/ina.sh --dry-run
-sudo bash Ina/ina.sh
+bash Ina/ina.sh
 ```
 
-If the selected configuration does not record approval, supply `--approved`. Use `--help` for the complete runner options.
+Use `--help` for the complete runner options.
 
 ## Live lock-screen motion
 
-Add `--enable-lock-rotation` to the full preview and application commands to install and enable `ina-lockscreen.service`. It compiles native helpers, uses GTK pan and zoom motion, and cycles the three to eight configured images in order while locked. The desktop image stays static and is restored on unlock or service exit. An active supervised Cinnamon screensaver is explicitly locked immediately. The runner does not restart an existing locker; GTK styling loads on its next natural process start. Source: [lock implementation](scripts/lib/components/lockscreen.py).
+Add `--enable-lock-rotation` to the full preview and application commands to select live setup. Application compiles the native helpers, enables `ina-lockscreen.service`, and installs a managed Cinnamon login entry that starts the service with the session environment. The worker locks the active screensaver it supervises before cycling the configured images. GTK pans and zooms each image. If an unrelated screensaver already owns the session bus name, rotation waits until the worker can supervise the Cinnamon screensaver. GTK styling loads on the screensaver's next start. On unlock or service exit, the helper restores the static desktop wallpaper when it still owns the current value and preserves outside wallpaper edits. See [live setup and login startup](README.md#lock-cycle-and-native-worker) and the [lock implementation](scripts/lib/components/lockscreen.py).
 
-The default interval is 300 seconds. The live configuration used for this setup cycles images every 10 seconds; select that interval with the component command after image preparation:
+The default interval is 300 seconds. To use the 10-second interval from the recorded check, run the component command after image preparation.
 
 ```bash
 bash Ina/scripts/lockscreen.sh --dry-run --apply-desktop --approved \
-  --asset-config "$HOME/.local/share/ina/lockscreen/assets.json" \
+  --asset-config "${XDG_DATA_HOME:-$HOME/.local/share}/ina/lockscreen/assets.json" \
   --force-lock-on-activation --lock-image-seconds 10
 bash Ina/scripts/lockscreen.sh --apply --apply-desktop --approved \
-  --asset-config "$HOME/.local/share/ina/lockscreen/assets.json" \
+  --asset-config "${XDG_DATA_HOME:-$HOME/.local/share}/ina/lockscreen/assets.json" \
   --force-lock-on-activation --lock-image-seconds 10
 ```
 
-Use your actual asset configuration path if `XDG_DATA_HOME` differs. The allowed interval is 10 to 3600 seconds. The full runner does not expose this interval option and reapplying live setup through it uses the 300-second default. Use the component command to reselect 10 seconds afterward. GTK animations must be enabled; no video is decoded. Inspect the actual locking and unlock behavior on the target desktop before relying on it.
+If you prepared a separate asset configuration, use its path in both commands. The component accepts intervals from 10 to 3600 seconds. Reapplying live setup through the full runner resets the interval to 300 seconds. Rerun the component command to set your interval again. Motion uses GTK animations on static images. Check actual locking and unlocking on the target desktop before relying on it.
 
 ## Optional GRUB installation
 
-First preview the theme in a disposable VM. To include boot activation in the full installation, add `--install-grub --approved` to both the preview and application command. Use `--grub-image PATH` for a chosen local image; without it, the selected GRUB source is downloaded. To install only GRUB:
+First preview the theme in a disposable VM. To include boot activation in the full installation, add `--install-grub --approved` to both the preview and application commands. The runner uses a local JPEG from `--grub-image PATH` or the configured `grub_image`. When neither is set, `--install-grub` prepares the theme using the single default GRUB source. The direct preparation command takes `--approved` for the selected image and `--allow-boot-change` on apply. See the [GRUB component commands](README.md#grub-preparation-and-activation).
+
+To install only GRUB, run these commands as your desktop user. The second command invokes the privileged helper through sudo.
 
 ```bash
 bash Ina/ina.sh --dry-run --grub-only --install-grub --approved
-sudo bash Ina/ina.sh --grub-only --install-grub --approved
+bash Ina/ina.sh --grub-only --install-grub --approved
 ```
 
-The privileged helper owns only `/boot/grub/themes/ina` and `/etc/default/grub.d/90-ina.cfg`; it does not replace `/etc/default/grub`. It stores a root-owned journal and the pre-install generated menu under `/var/lib/ina-rice-grub`, validates owned files before changing them, runs `update-grub`, and checks the generated configuration with `grub-script-check`. Repeat runs require matching prepared files. Existing Ina destinations without a journal require `--adopt-existing-grub`; adoption accepts only recognized Ina files and retains the original theme and override. External edits stop the operation. Source: [boot helper](ina_rice.sh).
+The privileged helper manages `/boot/grub/themes/ina` and `/etc/default/grub.d/90-ina.cfg`. It stores a root-owned journal and the pre-install generated menu under `/var/lib/ina-rice-grub`, runs `update-grub`, and checks the generated configuration with `grub-script-check`. Repeat runs require matching prepared files. Existing Ina destinations without a journal require `--adopt-existing-grub`. Adoption validates the recognized Ina files and retains the original theme and override. Conflicts in owned boot files stop the operation before it changes them. See the [boot helper](ina_rice.sh).
 
 Restore boot files separately:
 
@@ -135,7 +141,7 @@ Restoration removes matching runner-created boot files or restores adopted origi
 sudo cp -p -- /var/lib/ina-rice-grub/grub.cfg.before /boot/grub/grub.cfg
 ```
 
-Use the printed archive path after successful restoration. Boot rendering, repeat installation, and recovery remain [unverified] until tested in a disposable boot environment. Restoring prepared user GRUB files does not undo boot installation.
+After successful restoration, use the printed archive path if you need the fallback. Use the privileged restore command above to undo boot installation and the user `grub` restore below to remove or revert prepared theme files.
 
 ## Restore user configuration
 
@@ -155,14 +161,18 @@ bash Ina/scripts/restore.sh --component lockscreen-images --apply
 bash Ina/scripts/restore.sh --component grub --apply
 ```
 
-Backups live under `$XDG_STATE_HOME/ina/backups`, defaulting to `~/.local/state/ina/backups`. They record original settings and files; conflicting outside edits stop restoration. From a text console, prefix desktop recovery with `dbus-run-session --`, for example:
+Backups live under `$XDG_STATE_HOME/ina/backups`, defaulting to `~/.local/state/ina/backups`. They record original settings and files. Conflicting edits to managed files or settings stop restoration. From a text console, you can use `dbus-run-session --` to restore desktop settings such as the taskbar. Restoring live lock motion also requires a connection to the desktop user's systemd manager.
 
 ```bash
 dbus-run-session -- bash Ina/scripts/restore.sh --component taskbar --apply
 ```
 
-Gaming mode restores settings on normal exit and catchable failure. After an uncatchable termination, use `bash Ina/scripts/restore.sh --component gaming-mode --apply`. No restore restarts the computer. See [component recovery details](README.md#backups-and-restoration).
+Gaming mode attempts to restore settings on normal exit and catchable failure. If cleanup fails or the process is terminated without a chance to clean up, run `bash Ina/scripts/restore.sh --component gaming-mode --apply`. Restore commands leave the computer running. See [component recovery details](README.md#backups-and-restoration).
 
-These instructions were checked against the source. Live lock rotation was tested with the installed native worker: the images cycled in order 1 → 2 → 3 → 1, and the user confirmed pan motion, image changes, and normal unlocking. Unlock restored the static desktop image. The final screensaver `GetActive` result was false, and the service reported `NRestarts=0`.
+## Verification
 
-Full-run application, package application, repeat full runs, complete rollback, GRUB rendering, and boot recovery remain [unverified]. The live lock test does not establish those results.
+The component guide describes the [recorded live lock test](README.md#verification-and-scope).
+
+GRUB rendered in `grub-emu`, and isolated checks covered repeat installation and restoration. Actual boot and recovery remain [unverified]. See the [recorded GRUB checks](https://github.com/Roonil03/Holo-Ricing/commit/cef724d13124d11ca18b3face45dfeef551b57bc).
+
+Package installation, a fresh end-to-end desktop apply, repeat full runs, complete rollback, and live lock persistence across a real reboot remain [unverified].
